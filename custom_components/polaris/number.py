@@ -285,6 +285,11 @@ class PolarisNumber(PolarisBaseEntity, NumberEntity):
 
 
     def set_native_value(self, value: float) -> None:
+        if str(self.device_type) == "155" and self.entity_description.key == "intensity":
+            if value not in (0, 1, 2, 3):
+                raise ValueError("PUH-8802 intensity must be between 0 and 3")
+            mqtt.publish(self.hass, self.entity_description.mqttTopicCommand, int(value))
+            return
         if value % 1 > 0:
             self._attr_native_value = STATE_UNAVAILABLE
         elif ((self.entity_description.key == "display_time") or
@@ -336,7 +341,10 @@ class PolarisNumber(PolarisBaseEntity, NumberEntity):
         @callback
         def message_received_numb(message):
             if str(self.device_type) == "155" and self.entity_description.key == "intensity":
-                value = int(message.payload)
+                try:
+                    value = int(message.payload)
+                except (TypeError, ValueError):
+                    return
                 self._attr_native_value = value if 0 <= value <= 3 else None
             elif self.entity_description.name == "display_time":
                 self._attr_native_value = int(message.payload, 16)
