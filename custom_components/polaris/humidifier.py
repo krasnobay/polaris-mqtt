@@ -143,7 +143,8 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
         self._attr_has_entity_name = True
         self._attr_available = False
         self._attr_current_humidity = self._attr_min_humidity
-        self._attr_target_humidity = self._attr_min_humidity
+        self._attr_target_humidity = None if str(device_type) == "155" else self._attr_min_humidity
+        self._is_puh_8802 = str(device_type) == "155"
 
 
     async def async_added_to_hass(self):
@@ -153,7 +154,9 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
             self.async_write_ha_state()
         @callback
         def message_received_targ_humid(message):
-            if float(message.payload) < self._attr_min_humidity:
+            if self._is_puh_8802 and float(message.payload) == 0:
+                self._attr_target_humidity = None
+            elif float(message.payload) < self._attr_min_humidity:
                 self._attr_target_humidity = self._attr_min_humidity
             else:
                 self._attr_target_humidity = float(message.payload)
@@ -165,7 +168,9 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
                 self._attr_is_on = 0
             else:
                 self._attr_is_on = 1
-                self._attr_mode = list(self.my_operation_list.keys())[list(self.my_operation_list.values()).index(message.payload)]
+                mode = next((name for name, code in self.my_operation_list.items() if code == payload), None)
+                if mode is not None:
+                    self._attr_mode = mode
             self.async_write_ha_state()
 
         await mqtt.async_subscribe(
@@ -212,13 +217,15 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
         mqtt.publish(self.hass, topic, str(self._attr_is_on))
 
     def set_humidity(self, humidity: int):
-        self._attr_target_humidity = humidity
+        if not self._is_puh_8802:
+            self._attr_target_humidity = humidity
         topic = f"{self.entity_description.mqttTopicCommandTargetHumidity}"
         mqtt.publish(self.hass, topic, str(humidity))
 
 
     def set_mode(self, mode: str):
-        self._attr_mode = mode
+        if not self._is_puh_8802:
+            self._attr_mode = mode
         topic = f"{self.entity_description.mqttTopicCommandMode}"
         mqtt.publish(self.hass, topic, self.my_operation_list[mode])
 
