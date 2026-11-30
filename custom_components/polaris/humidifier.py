@@ -164,7 +164,11 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
         @callback
         def message_received_mode(message):
             payload = message.payload
-            if int(payload)==0:
+            try:
+                mode_code = int(payload)
+            except (TypeError, ValueError):
+                return
+            if mode_code == 0:
                 self._attr_is_on = 0
             else:
                 self._attr_is_on = 1
@@ -204,11 +208,17 @@ class PolarisHumidifier(PolarisBaseEntity, HumidifierEntity):
 
 
     def turn_on(self, **kwargs):
+        if self._is_puh_8802:
+            mqtt.publish(self.hass, self.entity_description.mqttTopicCommandState, str(self.payload_on))
+            return
         self._attr_is_on = self.payload_on
         topic = f"{self.entity_description.mqttTopicCommandState}"
         self.publishToMQTT(topic)
 
     def turn_off(self, **kwargs):
+        if self._is_puh_8802:
+            mqtt.publish(self.hass, self.entity_description.mqttTopicCommandState, str(self.payload_off))
+            return
         self._attr_is_on = self.payload_off
         topic = f"{self.entity_description.mqttTopicCommandState}"
         self.publishToMQTT(topic)
