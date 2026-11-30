@@ -335,7 +335,10 @@ class PolarisNumber(PolarisBaseEntity, NumberEntity):
     async def async_added_to_hass(self):
         @callback
         def message_received_numb(message):
-            if self.entity_description.name == "display_time":
+            if str(self.device_type) == "155" and self.entity_description.key == "intensity":
+                value = int(message.payload)
+                self._attr_native_value = value if 0 <= value <= 3 else None
+            elif self.entity_description.name == "display_time":
                 self._attr_native_value = int(message.payload, 16)
             elif self.entity_description.name == "time_timer":
                 self._attr_native_value = int(int(message.payload) / 3600)
